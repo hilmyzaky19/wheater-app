@@ -1,120 +1,89 @@
-const cityInput=document.getElementById("cityInput");
-
-const searchBtn=document.getElementById("searchBtn");
-
-const locationBtn=document.getElementById("locationBtn");
-
-const kota=document.getElementById("city");
-
-const temperatur=document.getElementById("temp");
-
-const description=document.getElementById("description");
-
-const kelembapan=document.getElementById("humidity");
-
-const wind=document.getElementById("wind");
-
-searchBtn.addEventListener("click",()=>{
-
-getWeather(cityInput.value);
-
+import { API_KEY } from "./config.js";
+const cityInput = document.getElementById("cityInput");
+const searchBtn = document.getElementById("searchBtn");
+const locationBtn = document.getElementById("locationBtn");
+const cityElement = document.getElementById("city");
+const temperatureElement = document.getElementById("temp");
+const descriptionElement = document.getElementById("description");
+const humidityElement = document.getElementById("humidity");
+const windElement = document.getElementById("wind");
+searchBtn.addEventListener("click", () => {
+    const city = cityInput.value.trim();
+    if (!city) {
+        showMessage("Masukkan nama kota terlebih dahulu.");
+        return;
+    }
+    void getWeatherByCity(city);
 });
-
-locationBtn.addEventListener("click",()=>{
-
-navigator.geolocation.getCurrentPosition(success);
-
+cityInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter")
+        searchBtn.click();
 });
-
-function success(position){
-
-const lat=position.coords.latitude;
-
-const lon=position.coords.longitude;
-
-getWeatherLocation(lat,lon);
-
-}
-
-async function getWeather(kota){
-
-const url=`https://api.openweathermap.org/data/2.5/weather?q=${kota}&appid=${API_KEY}&units=metric&lang=id`;
-
-const response=await fetch(url);
-
-const data=await response.json();
-
-showData(data);
-
-}
-
-async function getWeatherLocation(lat,lon){
-
-const url=`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=id`;
-
-const response=await fetch(url);
-
-const data=await response.json();
-
-showData(data);
-
-}
-
-function showData(data){
-
-    kota.innerHTML = data.name;
-   
-
-    temperatur.innerHTML = data.main.temp + "°C";
-
-    description.innerHTML = data.weather[0].description;
-
-    kelembapan.innerHTML = data.main.humidity + "%";
-
-    wind.innerHTML = data.wind.speed + " m/s";
-
-    console.log("Weather :", data.weather[0].main);
-    console.log("Temperature :", data.main.temp);
-
-    changeBackground(data.weather[0].main, data.main.temp);
-
-}
-function changeBackground(weather, temperature){
-
-   
-    if(weather === "Rain"){
-        document.body.style.backgroundImage = "url('gif/hujan.gif')";
+locationBtn.addEventListener("click", () => {
+    if (!navigator.geolocation) {
+        showMessage("Browser kamu tidak mendukung lokasi.");
+        return;
     }
-
-    else if(weather === "Thunderstorm"){
-        document.body.style.backgroundImage = "url('gif/badai.gif')";
+    navigator.geolocation.getCurrentPosition((position) => {
+        void getWeatherByLocation(position.coords.latitude, position.coords.longitude);
+    }, () => showMessage("Lokasi tidak dapat diakses. Izinkan akses lokasi lalu coba lagi."));
+});
+async function getWeatherByCity(city) {
+    const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=id`;
+    await requestWeather(url);
+}
+async function getWeatherByLocation(latitude, longitude) {
+    const url = `https://api.openweathermap.org/data/2.5/weather?lat=${latitude}&lon=${longitude}&appid=${API_KEY}&units=metric&lang=id`;
+    await requestWeather(url);
+}
+async function requestWeather(url) {
+    try {
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error("Kota tidak ditemukan atau terjadi kesalahan pada API.");
+        }
+        const data = (await response.json());
+        showWeather(data);
     }
-
-    else if(weather === "Snow"){
-        document.body.style.backgroundImage = "url('gif/salju.gif')";
+    catch (error) {
+        showMessage(error instanceof Error ? error.message : "Gagal mengambil data cuaca.");
     }
-
-   
-    else{
-
-        if(temperature >= 32){
-            document.body.style.backgroundImage = "url('gif/panas.gif')";
-        }
-
-        else if(temperature >= 25){
-            document.body.style.backgroundImage = "url('gif/cerah.gif')";
-        }
-
-        else if(temperature >= 18){
-            document.body.style.backgroundImage = "url('gif/awan.gif')";
-        }
-
-        else{
-            document.body.style.backgroundImage = "url('gif/salju.gif')";
-        }
-
+}
+function showWeather(data) {
+    const currentWeather = data.weather[0];
+    if (!currentWeather) {
+        showMessage("Data cuaca tidak lengkap.");
+        return;
     }
-
+    cityElement.textContent = data.name;
+    temperatureElement.innerHTML = `<i class="fa-solid fa-temperature-three-quarters"></i> ${Math.round(data.main.temp)}°C`;
+    descriptionElement.innerHTML = `<i class="fa-solid fa-cloud"></i> ${currentWeather.description}`;
+    humidityElement.textContent = `${data.main.humidity}%`;
+    windElement.textContent = `${data.wind.speed} m/s`;
+    changeBackground(currentWeather.main, data.main.temp);
+}
+function showMessage(message) {
+    cityElement.textContent = message;
+    temperatureElement.textContent = "-";
+    descriptionElement.textContent = "-";
+    humidityElement.textContent = "-";
+    windElement.textContent = "-";
+}
+function changeBackground(weather, temperature) {
+    let image = "gif/salju.gif";
+    if (weather === "Rain" || weather === "Drizzle")
+        image = "gif/hujan.gif";
+    else if (weather === "Thunderstorm")
+        image = "gif/badai.gif";
+    else if (weather === "Snow")
+        image = "gif/salju.gif";
+    else if (temperature >= 32)
+        image = "gif/panas.gif";
+    else if (temperature >= 25)
+        image = "gif/cerah.gif";
+    else if (temperature >= 18)
+        image = "gif/awan.gif";
+    document.body.style.backgroundImage = `url('${image}')`;
     document.body.style.backgroundSize = "cover";
     document.body.style.backgroundPosition = "center";
     document.body.style.backgroundRepeat = "no-repeat";
